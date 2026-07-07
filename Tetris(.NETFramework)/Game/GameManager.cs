@@ -23,6 +23,44 @@ namespace Tetris.Game
             InitializeShapes();
         }
 
+        // Попытка переместить текущую фигуру на смещение (dx, dy)
+        private bool TryMove(int dx, int dy)
+        {
+            if (board.IsCollision(current, current.X + dx, current.Y + dy))
+                return false;
+
+            current.X += dx;
+            current.Y += dy;
+            return true;
+        }
+
+        // Попытка опустить фигуру на одну клетку вниз
+        private bool TryMoveDown()
+        {
+            return TryMove(0, 1);
+        }
+
+        // Попытка поворота фигуры (с учётом столкновений)
+        private bool TryRotate()
+        {
+            var rotated = Figure.GetRotated(current.Shape);
+            if (board.IsCollision(current, current.X, current.Y, rotated))
+                return false;
+
+            current.Shape = rotated;
+            return true;
+        }
+
+        // Обработать логику фиксации текущей фигуры: добавить, очистить линии и заспавнить новую.
+        // Возвращает true, если после спавна новая фигура сразу пересекается (Game Over)
+        private bool PlaceCurrentFigure()
+        {
+            board.AddFigure(current);
+            board.ClearFullLines();
+            SpawnNewFigure();
+            return board.IsCollision(current, current.X, current.Y);
+        }
+
         private void InitializeShapes()
         {
             shapes = new List<int[,]>()
@@ -102,17 +140,9 @@ namespace Tetris.Game
                 if (elapsed >= interval)
                 {
                     elapsed = 0;
-                    if (!board.IsCollision(current, current.X, current.Y + 1))
+                    if (!TryMoveDown())
                     {
-                        current.Y++;
-                    }
-                    else
-                    {
-                        // Фигура достигла дна или другой фигуры
-                        board.AddFigure(current);
-                        board.ClearFullLines();
-                        SpawnNewFigure();
-                        if (board.IsCollision(current, current.X, current.Y))
+                        if (PlaceCurrentFigure())
                         {
                             running = false;
                         }
@@ -131,34 +161,17 @@ namespace Tetris.Game
             switch (key)
             {
                 case ConsoleKey.LeftArrow:
-                    if (!board.IsCollision(current, current.X - 1, current.Y))
-                        current.X--;
+                    TryMove(-1, 0);
                     break;
                 case ConsoleKey.RightArrow:
-                    if (!board.IsCollision(current, current.X + 1, current.Y))
-                        current.X++;
+                    TryMove(1, 0);
                     break;
                 case ConsoleKey.DownArrow:
-                    if (!board.IsCollision(current, current.X, current.Y + 1))
-                    {
-                        current.Y++;
-                    }
-                    else
-                    {
-                        board.AddFigure(current);
-                        board.ClearFullLines();
-                        SpawnNewFigure();
-                        if (board.IsCollision(current, current.X, current.Y))
-                            return true; // конце игры
-                    }
+                    if (!TryMoveDown())
+                        return PlaceCurrentFigure();
                     break;
                 case ConsoleKey.UpArrow:
-                    // Вращение: проверяем столкновение с использованием повернутой матрицы
-                    var rotated = Figure.GetRotated(current.Shape);
-                    if (!board.IsCollision(current, current.X, current.Y, rotated))
-                    {
-                        current.Shape = rotated;
-                    }
+                    TryRotate();
                     break;
             }
 

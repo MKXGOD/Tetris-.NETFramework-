@@ -28,23 +28,21 @@ namespace Tetris.Game
         public bool IsCollision(Figure fig, int newX, int newY, int[,] shapeOverride = null)
         {
             int[,] shape = shapeOverride ?? fig.Shape;
-            int rows = shape.GetLength(0);
-            int cols = shape.GetLength(1);
+            int shapeRows = shape.GetLength(0);
+            int shapeCols = shape.GetLength(1);
 
-            for (int r = 0; r < rows; r++)
+            for (int r = 0; r < shapeRows; r++)
             {
-                for (int c = 0; c < cols; c++)
+                for (int c = 0; c < shapeCols; c++)
                 {
-                    if (shape[r, c] == 0) continue;
+                    if (shape[r, c] == 0)
+                        continue;
 
                     int boardX = newX + c;
                     int boardY = newY + r;
 
-                    // Проверка границ
-                    if (boardX < 0 || boardX >= Width || boardY < 0 || boardY >= Height)
-                        return true;
-
-                    if (grid[boardY, boardX] == 1)
+                    // Если клетка выходит за поле или уже занята - это столкновение
+                    if (!IsInside(boardX, boardY) || IsOccupied(boardX, boardY))
                         return true;
                 }
             }
@@ -52,20 +50,33 @@ namespace Tetris.Game
             return false;
         }
 
+        private bool IsInside(int x, int y)
+        {
+            return x >= 0 && x < Width && y >= 0 && y < Height;
+        }
+
+        private bool IsOccupied(int x, int y)
+        {
+            return grid[y, x] == 1;
+        }
+
         public void AddFigure(Figure fig)
         {
             int[,] shape = fig.Shape;
-            int rows = shape.GetLength(0);
-            int cols = shape.GetLength(1);
+            int shapeRows = shape.GetLength(0);
+            int shapeCols = shape.GetLength(1);
 
-            for (int r = 0; r < rows; r++)
+            for (int r = 0; r < shapeRows; r++)
             {
-                for (int c = 0; c < cols; c++)
+                for (int c = 0; c < shapeCols; c++)
                 {
-                    if (shape[r, c] == 0) continue;
+                    if (shape[r, c] == 0)
+                        continue;
+
                     int boardX = fig.X + c;
                     int boardY = fig.Y + r;
-                    if (boardY >= 0 && boardY < Height && boardX >= 0 && boardX < Width)
+
+                    if (IsInside(boardX, boardY))
                         grid[boardY, boardX] = 1;
                 }
             }
@@ -125,21 +136,7 @@ namespace Tetris.Game
                 Console.Write("|");
                 for (int x = 0; x < Width; x++)
                 {
-                    bool filled = grid[y, x] == 1;
-
-                    // Проверяем текущую фигуру
-                    if (!filled && current != null)
-                    {
-                        int relX = x - current.X;
-                        int relY = y - current.Y;
-                        if (relX >= 0 && relY >= 0 && relY < current.Shape.GetLength(0) && relX < current.Shape.GetLength(1))
-                        {
-                            if (current.Shape[relY, relX] == 1)
-                                filled = true;
-                        }
-                    }
-
-                    // Печатаем cellWidth символов для каждой клетки
+                    bool filled = IsCellFilled(x, y, current);
                     string cell = filled ? new string('█', cellWidth) : new string(' ', cellWidth);
                     Console.Write(cell);
                 }
@@ -148,6 +145,26 @@ namespace Tetris.Game
 
             // Нижняя граница
             Console.WriteLine("+" + new string('-', Width * cellWidth) + "+");
+        }
+
+        private bool IsCellFilled(int x, int y, Figure current)
+        {
+            if (IsOccupied(x, y))
+                return true;
+
+            if (current == null)
+                return false;
+
+            int relX = x - current.X;
+            int relY = y - current.Y;
+
+            if (relX < 0 || relY < 0)
+                return false;
+
+            if (relY >= current.Shape.GetLength(0) || relX >= current.Shape.GetLength(1))
+                return false;
+
+            return current.Shape[relY, relX] == 1;
         }
     }
 }
